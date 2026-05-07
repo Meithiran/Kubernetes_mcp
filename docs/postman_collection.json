@@ -1,0 +1,231 @@
+{
+  "info": {
+    "name": "AI Chatbot MCP - API Collection",
+    "description": "Complete API testing collection for the AI Chatbot system with MCP Tools.\n\n## Setup\n1. Set `base_url` variable to your API URL (default: http://localhost:8000)\n2. Run 'Login' request first - access_token is auto-saved\n3. All subsequent requests use the token automatically\n\n## Flow\n1. Register → Login → Send Messages → Check Tool Logs",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "base_url", "value": "http://localhost:8000/api/v1" },
+    { "key": "access_token", "value": "" },
+    { "key": "session_id", "value": "" }
+  ],
+  "item": [
+    {
+      "name": "🔐 Auth",
+      "item": [
+        {
+          "name": "Register",
+          "request": {
+            "method": "POST",
+            "url": "{{base_url}}/auth/register",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"mani@example.com\",\n  \"username\": \"mani_dev\",\n  \"password\": \"SecurePass123!\",\n  \"full_name\": \"Manikandan V\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Login",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "const json = pm.response.json();",
+                  "pm.collectionVariables.set('access_token', json.access_token);",
+                  "pm.test('Login successful', () => pm.response.to.have.status(200));",
+                  "console.log('Token saved:', json.access_token.slice(0, 30) + '...');"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "url": "{{base_url}}/auth/login",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"mani@example.com\",\n  \"password\": \"SecurePass123!\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Get Current User",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/auth/me",
+            "header": [{ "key": "Authorization", "value": "Bearer {{access_token}}" }]
+          }
+        }
+      ]
+    },
+    {
+      "name": "💬 Chat",
+      "item": [
+        {
+          "name": "Send Message - Show Pods",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "const json = pm.response.json();",
+                  "pm.collectionVariables.set('session_id', json.session_id);",
+                  "pm.test('Message sent', () => pm.response.to.have.status(200));",
+                  "pm.test('Has session_id', () => pm.expect(json.session_id).to.be.a('string'));",
+                  "console.log('Tools used:', json.tools_used);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "url": "{{base_url}}/chat/send",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{access_token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"content\": \"Show me all running pods in the default namespace\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Send Message - Deploy App",
+          "request": {
+            "method": "POST",
+            "url": "{{base_url}}/chat/send",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{access_token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"content\": \"Deploy my backend service using image nginx:latest in the default namespace with 2 replicas\",\n  \"session_id\": \"{{session_id}}\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Send Message - Get Logs",
+          "request": {
+            "method": "POST",
+            "url": "{{base_url}}/chat/send",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{access_token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"content\": \"Fetch the last 50 lines of logs for my backend service\",\n  \"session_id\": \"{{session_id}}\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Send Message - Scale",
+          "request": {
+            "method": "POST",
+            "url": "{{base_url}}/chat/send",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{access_token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"content\": \"Scale the backend deployment to 3 replicas\",\n  \"session_id\": \"{{session_id}}\"\n}"
+            }
+          }
+        },
+        {
+          "name": "List Sessions",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/chat/sessions",
+            "header": [{ "key": "Authorization", "value": "Bearer {{access_token}}" }]
+          }
+        },
+        {
+          "name": "Get Session History",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/chat/sessions/{{session_id}}",
+            "header": [{ "key": "Authorization", "value": "Bearer {{access_token}}" }]
+          }
+        },
+        {
+          "name": "Stream Message (SSE)",
+          "request": {
+            "method": "POST",
+            "url": "{{base_url}}/chat/stream",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{access_token}}" },
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Accept", "value": "text/event-stream" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"content\": \"List all deployments in all namespaces\"\n}"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "🔧 MCP Tools",
+      "item": [
+        {
+          "name": "List All Tools",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/tools/",
+            "header": [{ "key": "Authorization", "value": "Bearer {{access_token}}" }]
+          }
+        },
+        {
+          "name": "List K8s Tools Only",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{base_url}}/tools/?category=kubernetes",
+              "query": [{ "key": "category", "value": "kubernetes" }]
+            },
+            "header": [{ "key": "Authorization", "value": "Bearer {{access_token}}" }]
+          }
+        },
+        {
+          "name": "Get Tool Details - k8s_deploy",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/tools/k8s_deploy",
+            "header": [{ "key": "Authorization", "value": "Bearer {{access_token}}" }]
+          }
+        }
+      ]
+    },
+    {
+      "name": "🏥 Health",
+      "item": [
+        {
+          "name": "Health Check",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('API is healthy', () => pm.response.to.have.status(200));",
+                  "const json = pm.response.json();",
+                  "pm.test('Status is healthy', () => pm.expect(json.status).to.equal('healthy'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": "http://localhost:8000/health"
+          }
+        }
+      ]
+    }
+  ]
+}

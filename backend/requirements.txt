@@ -1,0 +1,33 @@
+# Core
+fastapi==0.115.5
+uvicorn[standard]==0.32.1
+pydantic[email]==2.10.3
+pydantic-settings==2.6.1
+
+# Database
+sqlalchemy[asyncio]==2.0.36
+aiomysql==0.2.0
+alembic==1.14.0
+
+# Authentication
+python-jose[cryptography]==3.3.0
+passlib[bcrypt]==1.7.4
+
+# HTTP Client (LLM + external APIs)
+httpx==0.28.1
+tenacity==9.0.0
+boto3
+
+# Kubernetes
+kubernetes-asyncio==31.1.0
+
+# Redis (optional)
+redis[asyncio]==5.2.1
+
+# Observability
+structlog==24.4.0
+
+# Dev/test
+pytest==8.3.4
+pytest-asyncio==0.24.0
+httpx==0.28.1

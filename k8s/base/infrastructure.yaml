@@ -1,0 +1,206 @@
+# ─── Namespace ───────────────────────────────
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: chatbot
+  labels:
+    environment: production
+---
+# ─── ServiceAccount (RBAC for k8s tools) ─────
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: chatbot-sa
+  namespace: chatbot
+---
+# ClusterRole: lets the chatbot read/manage deployments
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: chatbot-k8s-manager
+rules:
+  - apiGroups: ["apps"]
+    resources: ["deployments", "deployments/scale"]
+    verbs: ["get", "list", "watch", "create", "update", "patch"]
+  - apiGroups: [""]
+    resources: ["pods", "pods/log", "services", "namespaces"]
+    verbs: ["get", "list", "watch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: chatbot-k8s-manager-binding
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: chatbot-k8s-manager
+subjects:
+  - kind: ServiceAccount
+    name: chatbot-sa
+    namespace: chatbot
+---
+# ─── Secrets Template (replace values!) ──────
+# In production: use External Secrets or Sealed Secrets
+apiVersion: v1
+kind: Secret
+metadata:
+  name: chatbot-secrets
+  namespace: chatbot
+type: Opaque
+stringData:
+  database-url: "mysql+aiomysql://chatbot:CHANGE_ME@mysql-svc:3306/chatbot_db"
+  nova-api-key: "CHANGE_ME"
+  jwt-secret-key: "CHANGE_ME_USE_openssl_rand_hex_32"
+  redis-url: "redis://redis-svc:6379/0"
+---
+# ─── Ingress ─────────────────────────────────
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: chatbot-ingress
+  namespace: chatbot
+  annotations:
+    nginx.ingress.kubernetes.io/rewrite-target: /
+    nginx.ingress.kubernetes.io/ssl-redirect: "true"
+    nginx.ingress.kubernetes.io/proxy-read-timeout: "120"
+    nginx.ingress.kubernetes.io/proxy-body-size: "10m"
+    cert-manager.io/cluster-issuer: "letsencrypt-prod"
+spec:
+  ingressClassName: nginx
+  tls:
+    - hosts:
+        - yourdomain.com
+        - api.yourdomain.com
+      secretName: chatbot-tls
+  rules:
+    - host: api.yourdomain.com
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: chatbot-backend-svc
+                port:
+                  number: 8000
+    - host: yourdomain.com
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: chatbot-frontend-svc
+                port:
+                  number: 3000
+---
+# ─── MySQL Deployment ─────────────────────────
+# For production, use managed DB (RDS, Cloud SQL, PlanetScale)
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: mysql
+  namespace: chatbot
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: mysql
+  template:
+    metadata:
+      labels:
+        app: mysql
+    spec:
+      containers:
+        - name: mysql
+          image: mysql:8.0
+          ports:
+            - containerPort: 3306
+          env:
+            - name: MYSQL_DATABASE
+              value: chatbot_db
+            - name: MYSQL_USER
+              value: chatbot
+            - name: MYSQL_PASSWORD
+              value: CHANGE_ME
+            - name: MYSQL_ROOT_PASSWORD
+              value: CHANGE_ME_ROOT
+          volumeMounts:
+            - name: mysql-data
+              mountPath: /var/lib/mysql
+          resources:
+            requests:
+              memory: "512Mi"
+              cpu: "250m"
+            limits:
+              memory: "1Gi"
+              cpu: "500m"
+      volumes:
+        - name: mysql-data
+          persistentVolumeClaim:
+            claimName: mysql-pvc
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: mysql-pvc
+  namespace: chatbot
+spec:
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests:
+      storage: 20Gi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: mysql-svc
+  namespace: chatbot
+spec:
+  selector:
+    app: mysql
+  ports:
+    - port: 3306
+      targetPort: 3306
+---
+# ─── Redis Deployment ────────────────────────
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: redis
+  namespace: chatbot
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: redis
+  template:
+    metadata:
+      labels:
+        app: redis
+    spec:
+      containers:
+        - name: redis
+          image: redis:7-alpine
+          ports:
+            - containerPort: 6379
+          command: ["redis-server", "--maxmemory", "256mb", "--maxmemory-policy", "allkeys-lru"]
+          resources:
+            requests:
+              memory: "128Mi"
+              cpu: "100m"
+            limits:
+              memory: "256Mi"
+              cpu: "200m"
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: redis-svc
+  namespace: chatbot
+spec:
+  selector:
+    app: redis
+  ports:
+    - port: 6379
+      targetPort: 6379
